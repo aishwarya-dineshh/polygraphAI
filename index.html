@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polygraph AI - Deception Analysis System</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto+Mono:wght@300;400;700&display=swap" rel="stylesheet">
+    <!-- Load MediaPipe FaceMesh via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+</head>
+<body>
+    <div class="background-animation"></div>
+    
+    <header class="cyber-header">
+        <h1>POLYGRAPH.AI <span class="badge">PRO</span></h1>
+
+    </header>
+
+    <main class="container">
+        <!-- Dashboard Panels -->
+        <div class="panels">
+            <!-- Left Panel: Data Streams -->
+            <aside class="panel left-panel">
+                <div class="panel-header">
+                    <h2>SENSOR STREAMS</h2>
+                </div>
+                
+                <div class="stream-container">
+                    <h3>BIOMETRICS: PULSE & BP</h3>
+                    <div class="canvas-wrapper pulse-wrapper">
+                        <canvas id="pulseCanvas"></canvas>
+                        <div class="metrics-overlay">
+                            <span id="bpmValue" class="metric-value">--</span>
+                            <span class="metric-label">BPM</span>
+                            <div style="margin-top: 5px;">
+                                <span id="bpValue" class="metric-value" style="font-size: 1.2rem; display: block;">--/--</span>
+                                <span class="metric-label" style="font-size: 0.8rem;">mmHg</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stream-container">
+                    <h3>OPTICAL: EYE TRACKING</h3>
+                    <div class="canvas-wrapper video-wrapper">
+                        <video id="webcamVideo" autoplay playsinline></video>
+                        <canvas id="trackingCanvas"></canvas>
+                        <div class="crosshair center"></div>
+                        <div class="metrics-overlay bottom">
+                            <span id="saccadeRate" class="metric-value">0</span>
+                            <span class="metric-label">Saccades/sec</span>
+                            <div style="margin-left:12px; display:inline-block;">
+                                <span id="blinkRate" class="metric-value">0</span>
+                                <span class="metric-label">Blinks/sec</span>
+                            </div>
+
+                        </div>
+
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Center Panel: AI Analysis Interface -->
+            <section class="panel main-panel">
+                <div class="panel-header">
+                    <h2>INVESTIGATION CONSOLE</h2>
+                </div>
+                
+                <!-- Setup Phase -->
+                <div id="setupView" class="view-section active">
+                    <div class="input-group">
+                        <label for="subjectName">SUBJECT NAME</label>
+                        <input type="text" id="subjectName" placeholder="Enter subject name..." autocomplete="off">
+                    </div>
+                    <div class="input-group">
+                        <label for="subjectAge">SUBJECT AGE</label>
+                        <input type="number" id="subjectAge" placeholder="Enter subject age..." autocomplete="off">
+                    </div>
+                    <div class="input-group">
+                        <label for="interrogationDate">DATE OF PROCESSING</label>
+                        <input type="date" id="interrogationDate">
+                    </div>
+                    <div class="input-group">
+                        <label for="subjectCrime">CRIME / INCIDENT</label>
+                        <input type="text" id="subjectCrime" placeholder="Enter crime details..." autocomplete="off">
+                    </div>
+
+
+                    
+                    <div class="action-row">
+                        <button id="btnConnectHardware" class="cyber-button secondary">
+                            [+] CONNECT COM PORT
+                        </button>
+                        <button id="btnViewArchives" class="cyber-button secondary">
+                            [📂 VIEW ARCHIVES]
+                        </button>
+                        <button id="btnBeginInterrogation" class="cyber-button primary" disabled>
+                            START INTERROGATION <span class="arrow">>></span>
+                        </button>
+                    </div>
+                </div>
+
+
+                <!-- Analysis Phase -->
+                <div id="analysisView" class="view-section hidden">
+                    <div class="ai-prompt-box active-scan">
+                        <p class="system-text">INTERROGATION LOG <span id="voiceStatus" style="color: var(--neon-blue); margin-left: 10px;">[ MIC OFF ]</span></p>
+                        
+                        <div style="margin-bottom: 10px;">
+                            <label style="color: var(--neon-blue); font-size: 0.8rem;">POLICE QUESTION:</label>
+                            <textarea id="policeInput" rows="2" placeholder="Click 'Record Question' to begin speaking..." readonly style="margin-bottom: 5px;"></textarea>
+                            <button id="btnRecordPolice" class="cyber-button secondary" style="width: 100%; font-size: 0.8rem; padding: 5px;">[🎙️ RECORD QUESTION]</button>
+                        </div>
+                        
+                        <div>
+                            <label style="color: var(--neon-red); font-size: 0.8rem;">SUSPECT ANSWER:</label>
+                            <textarea id="suspectInput" rows="3" placeholder="Click 'Record Answer' to begin speaking..." readonly style="margin-bottom: 5px; border-color: var(--neon-red);"></textarea>
+                            <button id="btnRecordSuspect" class="cyber-button danger" style="width: 100%; font-size: 0.8rem; padding: 5px;">[🎙️ RECORD ANSWER]</button>
+                        </div>
+                    </div>
+                    
+                    <div class="real-time-stats">
+                        <div class="stat-box">
+                            <h4>STRESS LEVEL</h4>
+                            <div class="stress-meter">
+                                <div id="stressFill" class="meter-fill"></div>
+                            </div>
+                        </div>
+                        <div class="stat-box">
+                            <h4>EYE SHIFTS</h4>
+                            <span id="eyeShiftScore" class="digital-text">NORMAL</span>
+                        </div>
+                        <div class="stat-box">
+                            <h4>PULSE VARIABILITY</h4>
+                            <span id="ptvScore" class="digital-text">STABLE</span>
+                        </div>
+                    </div>
+
+                    <div class="action-row centered">
+                        <button id="btnSaveNext" class="cyber-button primary">
+                            SAVE & CLEAR
+                        </button>
+                        <button id="btnEndAnalysis" class="cyber-button danger">
+                            [ END ANALYSIS ]
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Results Phase -->
+                <div id="resultsView" class="view-section hidden">
+                    <div class="results-container">
+                        <h2 class="results-title">DECEPTION PROBABILITY</h2>
+                        <div class="probability-circle">
+                            <svg viewBox="0 0 36 36" class="circular-chart">
+                                <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                <path id="probCircle" class="circle" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                            </svg>
+                            <div class="probability-text">
+                                <span id="finalProbability">--</span>%
+                            </div>
+                        </div>
+                        
+                        <div class="analysis-reasons">
+                            <h3>ANALYSIS RATIONALE</h3>
+                            <ul id="rationaleList">
+                                <!-- Populated by JS -->
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <div class="action-row centered">
+                        <button id="btnSaveReport" class="cyber-button primary" style="margin-right: 10px;">
+                            [ 💾 SAVE REPORT ]
+                        </button>
+                        <button id="btnReset" class="cyber-button secondary">
+                            NEW SESSION
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Archive View -->
+                <div id="archiveView" class="view-section hidden">
+                    <div class="archive-list" id="archiveList" style="max-height: 400px; overflow-y: auto; margin-bottom: 20px;">
+                        <!-- Populated by JS -->
+                    </div>
+                    
+                    <div class="action-row centered">
+                        <button id="btnBackToSetup" class="cyber-button secondary">
+                            [ RETURN TO MENU ]
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Scripts -->
+    <script src="serial.js"></script>
+    <script src="tracking.js"></script>
+    <script src="logic.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
